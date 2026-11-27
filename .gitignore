@@ -1,0 +1,8 @@
+.env
+*.user
+bin/
+obj/
+.prsentinel/
+traces/*.jsonl
+!traces/.gitkeep
+.vs/

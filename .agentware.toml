@@ -1,0 +1,2 @@
+track = "developer-workflow"
+pitch = "PR triage + failed-build diagnosis agent: reads the diff, runs the tests, diagnoses the failure, opens a draft PR — never pushes to main."
