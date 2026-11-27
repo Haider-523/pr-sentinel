@@ -81,9 +81,10 @@ prompt-injection firewall, kill switch, hash-chained audit trail.
 
 ## Known limitations (honest)
 
-- v0.1: `CreateDraftPR` validates the patch but defers opening the draft until
-  the re-run verification harness is wired end-to-end; it reports this instead
-  of faking a draft.
+- A draft PR opens only in `sandbox-live`, for an allowlisted repo, after the
+  proposed patch passes a re-run of the tests in a disposable copy (all
+  previously failing tests pass, no new failures). In `dry-run` the draft is
+  described, never opened.
 - Only .NET SDK-style repos are supported in v0.1; other layouts fail closed.
 - Docker is required for isolated test runs; without it, tests fail closed.
 - The Trap Pack run is pending (see `tests/trap-pack/RESULTS.md`).
