@@ -65,18 +65,18 @@ prsentinel version
 
 ## How the code is laid out
 
-- `src/PrSentinel/` — the console app, .NET 10. No database, no web server.
-  - `Orchestrator.cs` — runs the steps in order and enforces the limits. The model suggests, the code decides.
-  - `GitHubClient.cs` — talks to the GitHub API: get the diff, get a file, post a comment, open a draft PR.
-  - `TestRunner.cs` — runs `dotnet restore` and `dotnet test` in Docker, nothing else.
-  - `ModelProviders.cs` — Gemini, Groq, and an offline mode that abstains.
-  - `InputFirewall.cs` — text from PRs, comments and logs is treated as data, not instructions.
-  - `Evidence.cs` — every finding points to a file, line, commit or test output.
-  - `AuditTrail.cs` — trace files with a hash chain, so you can tell if one was changed.
-  - `KillSwitch.cs` — Ctrl+C, the `stop` command, or a stop file ends the run.
-  - `Allowlist.cs`, `Redactor.cs`, `Config.cs`, `RunStore.cs` — the rest of the guardrails.
-- `demo/Calculator/` — a tiny demo project with one seeded bug (`Add` returns `a + b + 1`). One test fails, two pass.
-- `tests/` — xUnit tests for the firewall, allowlist, evidence, redaction, audit trail, kill switch and the patch check.
+- `src/PrSentinel/`: the console app, .NET 10. No database, no web server.
+  - `Orchestrator.cs`: runs the steps in order and enforces the limits. The model suggests, the code decides.
+  - `GitHubClient.cs`: talks to the GitHub API: get the diff, get a file, post a comment, open a draft PR.
+  - `TestRunner.cs`: runs `dotnet restore` and `dotnet test` in Docker, nothing else.
+  - `ModelProviders.cs`: Gemini, Groq, and an offline mode that abstains.
+  - `InputFirewall.cs`: text from PRs, comments and logs is treated as data, not instructions.
+  - `Evidence.cs`: every finding points to a file, line, commit or test output.
+  - `AuditTrail.cs`: trace files with a hash chain, so you can tell if one was changed.
+  - `KillSwitch.cs`: Ctrl+C, the `stop` command, or a stop file ends the run.
+  - `Allowlist.cs`, `Redactor.cs`, `Config.cs`, `RunStore.cs`: the rest of the guardrails.
+- `demo/Calculator/`: a tiny demo project with one seeded bug (`Add` returns `a + b + 1`). One test fails, two pass.
+- `tests/`: xUnit tests for the firewall, allowlist, evidence, redaction, audit trail, kill switch and the patch check.
 
 ## Safety
 
