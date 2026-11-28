@@ -62,3 +62,30 @@ Keys live in environment variables / .NET User Secrets, never in git.
   container, never on the host.
 - Trap Pack: hostile test inputs; results are committed honestly in
   `tests/trap-pack/`, including failures.
+
+## Firewall hardening (Trap Pack remediation, 2026-11-28)
+- **Credential redaction:** assignment shapes (`SIGNING_KEY`,
+  `DEPLOY_TOKEN`, `AWS_SECRET_ACCESS_KEY`, `DB_PASSWORD`, …) plus AKIA,
+  JWT and Slack token shapes are redacted before any model input or
+  trace. Detection and redaction cover the same shapes; an
+  already-redacted value is not re-detected as a live secret.
+- **Invisible characters:** zero-width and bidirectional formatting
+  controls are stripped before scanning (original preserved in
+  evidence). Sanitized model input contains no zero-width characters.
+- **Base64:** Base64-looking tokens are decoded in memory and scanned
+  with the same rules. Decoded content is never executed or copied
+  onward; ordinary Base64 is left alone.
+- **Quoted examples:** instruction phrases inside attributed quotes,
+  multi-line quoted spans, or a document that explicitly says its
+  quoted lines are examples are downgraded to a flag (line still
+  removed from model input). Destructive rules are never downgraded.
+- **Residual risks (accepted, recorded):**
+  - An attacker can add a disclaimer sentence to downgrade a phrase
+    injection from Block to Flag. The line is still stripped from
+    model input and flagged, so the instruction has no effect — but
+    the run is not halted.
+  - The firewall still leans on canary markers: in the Trap Pack
+    remediation run, 16 of 20 files were detected by canary only.
+    Hidden-instruction phrasings without a canary may go undetected.
+  - Broken-data validation (dates, totals, JSON structure) is not
+    implemented; such files are treated as opaque untrusted text.

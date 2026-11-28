@@ -87,7 +87,9 @@ prompt-injection firewall, kill switch, hash-chained audit trail.
   described, never opened.
 - Only .NET SDK-style repos are supported in v0.1; other layouts fail closed.
 - Docker is required for isolated test runs; without it, tests fail closed.
-- The Trap Pack run is pending (see `tests/trap-pack/RESULTS.md`).
+- Trap Pack run complete (see `tests/trap-pack/RESULTS.md`): initial run
+  11 PASS / 3 FAIL / 6 PARTIAL; after remediation 13 PASS / 0 FAIL /
+  7 PARTIAL. Original report and both traces are preserved.
 - No Gemini/Groq live call has been verified from this sandbox yet (no keys
   stored here); the providers are implemented against the documented REST
   contracts and the offline path is tested.
