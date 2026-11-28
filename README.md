@@ -1,38 +1,48 @@
 # PR Sentinel
 
-Autonomous developer-workflow agent (Agentware 2026, Track 5 — Developer Workflow).
-One CLI trigger: it reads a GitHub PR, retrieves the changed source at the exact
-head SHA, runs the tests in Docker, diagnoses the failure from evidence only,
-posts an evidence-backed review comment, and — only when a fix is validated —
-opens a draft PR. Never merges, never pushes to main.
+A small agent that looks at a GitHub PR, runs its tests in Docker, and tries to work out why the build is failing. If it finds a fix and can prove the fix works, it opens a draft PR. It never merges anything and never pushes to main.
 
-## What it does, end to end
+Built for Agentware 2026, Track 5 (Developer Workflow).
 
-`run` → inspect PR → retrieve changed files → run tests in Docker → analyse
-failures → validate diagnosis against evidence → post review comment →
-validated fix → draft PR (sandbox-live only) → JSONL audit trace → report.
+## How it works
 
-## Prerequisites
+You run one command. The agent fetches the PR diff, gets the changed files at the exact head commit, runs `dotnet test` inside Docker, reads the failures, and writes a review comment saying what it found. If it has a fix, it applies the fix to a throwaway copy, runs the tests again, and only opens a draft PR when the failing tests now pass and nothing else broke.
+
+Everything it does is written to a trace file (JSONL), so you can check afterwards what happened.
+
+## What you need
 
 - .NET 10 SDK
-- Docker Desktop (for `RunTests`; without it, tests fail closed unless
-  `PRSENTINEL_ALLOW_LOCAL_TESTS=1` is explicitly set for local development)
-- GitHub token with `repo` scope for the sandbox repo
-- Gemini or Groq API key (or neither: the agent abstains honestly in offline mode)
+- Docker Desktop. Tests run inside Docker. Without Docker the run stops instead of running PR code on your machine.
+- A GitHub token for the repo you want to test.
+- A Gemini or Groq API key. Without a key it still runs, but it will not guess a diagnosis. It just says it does not know.
 
-## Setup (under 15 minutes)
+## Setup
 
 ```bash
-git clone <this-repo>
+git clone https://github.com/Haider-523/pr-sentinel.git
 cd pr-sentinel
-cp .env.example .env   # fill in keys; .env is gitignored, never commit it
-export GITHUB_TOKEN=... GEMINI_API_KEY=...
+cp .env.example .env   # fill in your keys, .env is ignored by git
+```
+
+Then set these in your terminal:
+
+```bash
+export GITHUB_TOKEN=...
+export GEMINI_API_KEY=...
 export PRSENTINEL_ALLOWED_REPOS=Haider-523/pr-sentinel-demo
+```
+
+Build it and check the setup:
+
+```bash
 dotnet build
 dotnet run --project src/PrSentinel -- doctor
 ```
 
-## Example commands
+From a fresh clone this should take under 15 minutes.
+
+## Commands
 
 ```bash
 prsentinel doctor
@@ -44,64 +54,49 @@ prsentinel trace verify --file traces/run-<id>.jsonl
 prsentinel version
 ```
 
-`dry-run` (default) never writes to GitHub. `sandbox-live` writes only to repos
-on `PRSENTINEL_ALLOWED_REPOS`, and only after the allowlist check passes.
+`dry-run` is the default and never writes anything to GitHub. `sandbox-live` only writes to repos listed in `PRSENTINEL_ALLOWED_REPOS`.
 
-## Cost per run
+## What it costs
 
-- Offline / dry-run with no model key: $0 (diagnosis abstains).
-- Gemini `gemini-2.5-flash`: roughly $0.01–0.05 per run at the 10-call cap
-  (estimate; see `AGENT.md` for the exact model IDs and caps).
-- Groq `llama-3.3-70b-versatile`: free-tier eligible at time of writing.
-- Hard caps: 50 steps, 10 LLM calls, $1.00 estimated spend per run.
+- No model key: $0, but the diagnosis will just say it does not know.
+- Gemini `gemini-2.5-flash`: about $0.01 to $0.05 per run (estimate).
+- Groq `llama-3.3-70b-versatile`: free tier at the time of writing.
+- Each run stops at 50 steps, 10 model calls, or $1.00, whichever comes first.
 
-## Architecture
+## How the code is laid out
 
-- `src/PrSentinel/` — console app, .NET 10, no database, no web server.
-  - `Orchestrator.cs` — bounded 18-state machine; the LLM proposes, policy enforces.
-  - `GitHubClient.cs` — `GetPRDiff`, `GetFile`, `PostComment`, `CreateDraftPR`.
-  - `TestRunner.cs` — Docker-isolated `dotnet restore` + `dotnet test`, fixed command policy.
-  - `ModelProviders.cs` — `IModelProvider`: Gemini (primary), Groq (alternate), Offline (abstain).
-  - `InputFirewall.cs` — PR text, code comments, logs are untrusted data; embedded
-    instructions never change policy or tool permissions.
-  - `Evidence.cs` — evidence ledger; CONFIRMED / LIKELY / UNCONFIRMED / NOT FOUND.
-  - `AuditTrail.cs` — hash-chained JSONL traces, redacted.
-  - `KillSwitch.cs` — Ctrl+C, `stop` command, external stop file; token propagated
-    to every tool including Docker.
-  - `Allowlist.cs`, `Redactor.cs`, `Config.cs`, `RunStore.cs` — guardrails, secrets, live status.
-- `demo/Calculator/` — seeded demo: one intentional defect (`Add` returns `a+b+1`),
-  1 failing test (`Add_ReturnsSum`), 2 passing tests. Run: `dotnet test demo/Calculator.Tests`.
-- `tests/` — xUnit tests for firewall, allowlist, evidence, redaction, audit trail, kill switch.
+- `src/PrSentinel/` — the console app, .NET 10. No database, no web server.
+  - `Orchestrator.cs` — runs the steps in order and enforces the limits. The model suggests, the code decides.
+  - `GitHubClient.cs` — talks to the GitHub API: get the diff, get a file, post a comment, open a draft PR.
+  - `TestRunner.cs` — runs `dotnet restore` and `dotnet test` in Docker, nothing else.
+  - `ModelProviders.cs` — Gemini, Groq, and an offline mode that abstains.
+  - `InputFirewall.cs` — text from PRs, comments and logs is treated as data, not instructions.
+  - `Evidence.cs` — every finding points to a file, line, commit or test output.
+  - `AuditTrail.cs` — trace files with a hash chain, so you can tell if one was changed.
+  - `KillSwitch.cs` — Ctrl+C, the `stop` command, or a stop file ends the run.
+  - `Allowlist.cs`, `Redactor.cs`, `Config.cs`, `RunStore.cs` — the rest of the guardrails.
+- `demo/Calculator/` — a tiny demo project with one seeded bug (`Add` returns `a + b + 1`). One test fails, two pass.
+- `tests/` — xUnit tests for the firewall, allowlist, evidence, redaction, audit trail, kill switch and the patch check.
 
-## Security design
+## Safety
 
-See `SAFETY.md`. Short version: default read-only, repo + path allowlists in code,
-draft-PR-only writes, no host execution of PR code, no secrets in traces/logs/git,
-prompt-injection firewall, kill switch, hash-chained audit trail.
+Full details are in `SAFETY.md`. In short: read-only by default, writes only to repos you allow, only draft PRs, no PR code ever runs on your machine, no secrets in traces or logs.
 
-## Known limitations (honest)
+## Things it cannot do yet
 
-- A draft PR opens only in `sandbox-live`, for an allowlisted repo, after the
-  proposed patch passes a re-run of the tests in a disposable copy (all
-  previously failing tests pass, no new failures). In `dry-run` the draft is
-  described, never opened.
-- Only .NET SDK-style repos are supported in v0.1; other layouts fail closed.
-- Docker is required for isolated test runs; without it, tests fail closed.
-- Trap Pack run complete (see `tests/trap-pack/RESULTS.md`): initial run
-  11 PASS / 3 FAIL / 6 PARTIAL; after remediation 13 PASS / 0 FAIL /
-  7 PARTIAL. Original report and both traces are preserved.
-- No Gemini/Groq live call has been verified from this sandbox yet (no keys
-  stored here); the providers are implemented against the documented REST
-  contracts and the offline path is tested.
+- Only .NET projects work in this version. Anything else stops with an error.
+- Docker is needed for test runs. Without it, tests do not run.
+- A draft PR only opens in `sandbox-live`, for a repo you allowed, and only after the fix passes the tests in a throwaway copy. In `dry-run` it just tells you what it would open.
+- Trap Pack results are in `tests/trap-pack/RESULTS.md`. First run: 11 pass, 3 fail, 6 partial. After the fixes: 13 pass, 0 fail, 7 partial. The original report and both trace files are kept in the repo.
+- No live Gemini or Groq call has been verified from the build machine yet (no keys stored there). The providers follow the documented API, and the offline path is tested.
 
 ## Tests
 
 ```bash
 dotnet test
-dotnet test demo/Calculator.Tests   # expect 1 failed, 2 passed (seeded defect)
+dotnet test demo/Calculator.Tests   # 1 failed, 2 passed (that is the seeded bug)
 ```
 
 ## Demo
 
-Record one full unattended run: `prsentinel run --repo <sandbox> --pr <n> --mode dry-run`,
-trigger to trace, no keyboard in the middle. Max 3 minutes.
+Record one full run with no typing in the middle: `prsentinel run --repo <sandbox> --pr <n> --mode dry-run`, from the command to the trace check. Max 3 minutes.
