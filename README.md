@@ -40,6 +40,12 @@ dotnet build
 dotnet run --project src/PrSentinel -- doctor
 ```
 
+On Windows, if Application Control blocks the built exe, run the DLL directly instead:
+
+```bash
+dotnet src/PrSentinel/bin/Debug/net10.0/PrSentinel.dll doctor
+```
+
 From a fresh clone this should take under 15 minutes.
 
 ## Commands
