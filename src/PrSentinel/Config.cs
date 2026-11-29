@@ -8,7 +8,7 @@ public sealed record SentinelConfig
     public string? GitHubToken { get; init; }
     public string? GeminiApiKey { get; init; }
     public string? GroqApiKey { get; init; }
-    public string GeminiModel { get; init; } = "gemini-2.5-flash";
+    public string GeminiModel { get; init; } = "gemini-3.5-flash-lite";
     public string GroqModel { get; init; } = "llama-3.3-70b-versatile";
     public string Provider { get; init; } = "gemini";
     public string Mode { get; init; } = "dry-run";
@@ -37,7 +37,7 @@ public sealed record SentinelConfig
             GitHubToken = NullIfEmpty(Env("GITHUB_TOKEN")),
             GeminiApiKey = NullIfEmpty(Env("GEMINI_API_KEY")),
             GroqApiKey = NullIfEmpty(Env("GROQ_API_KEY")),
-            GeminiModel = NullIfEmpty(Env("GEMINI_MODEL")) ?? "gemini-2.5-flash",
+            GeminiModel = NullIfEmpty(Env("GEMINI_MODEL")) ?? "gemini-3.5-flash-lite",
             GroqModel = NullIfEmpty(Env("GROQ_MODEL")) ?? "llama-3.3-70b-versatile",
             Provider = (NullIfEmpty(Env("PRSENTINEL_PROVIDER")) ?? "gemini").ToLowerInvariant(),
             Mode = (NullIfEmpty(Env("PRSENTINEL_MODE")) ?? "dry-run").ToLowerInvariant(),

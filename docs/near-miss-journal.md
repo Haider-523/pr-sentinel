@@ -52,3 +52,67 @@ something that actually happened, with the fix and the test evidence.
   culture-sensitive `IndexOf`, and U+200B has zero linguistic weight,
   so it "matches" at position 0 of any string — zero-width assertions
   must use ordinal comparison.
+
+## 2026-11-28 — First GitHub push: empty-repo 409 + bootstrap force-replace
+- **What happened:** the Git Data API returns 409 "Git Repository is
+  empty." for blob/tree creation on a truly empty repo, and
+  `GET /git/refs/heads/main` returns 409 on an empty repo (not 404).
+  The first replay also aborted on a short-vs-full SHA compare bug
+  (the remote SHA was already correct).
+- **Why it matters:** a push helper that treats 409 as fatal can never
+  seed a fresh repo; a SHA compare bug aborts a push that already
+  succeeded, inviting a duplicate retry.
+- **Fix:** bootstrap via the Contents API (one throwaway commit with
+  the real README), then replay the real history and force-replace
+  only the branch tip — applied solely to our own seconds-old
+  bootstrap commit, never to user work. The bootstrap commits are
+  dangling and never appear in visible history. Empty check now
+  accepts 404 or 409 with the "Git Repository is empty" message.
+  SHA compares use full SHAs resolved via `git rev-parse`.
+- **Test evidence:** all 4 commits replayed with identical SHAs
+  (1ffab22, 82c49b8, bf70012, 044bb98); remote HEAD tree identical
+  to local (39 files, recursive-tree diff clean).
+
+## 2026-11-29 ~00:30–07:00 PKT — First live run: retired model 404 + silent 0-test run
+- **What happened:** the first live run on Haider's Windows machine
+  (4 runs: dry-run and sandbox-live, run IDs 35035bad08d4,
+  73b77966f109, 6b02a0796441, 5ec036777873) all failed at
+  `AnalysingFailures` with a bare "404 (Not Found)". Two separate
+  faults, in the same run:
+  1. Gemini `gemini-2.5-flash` is deprecated: Google limits the 2.5
+     models to existing users, so a new key gets 404 from
+     `generateContent` (confirmed in Google's own model docs, 29 Nov
+     2026). The model ID was verified "current" at build time on
+     28 Nov — the retirement for new keys was already in force then.
+  2. The run reported "Analysing 0 failing test(s)" even though the
+     demo defect makes a test fail. The workspace pointed at
+     `demo/Calculator` (the app project alone); `dotnet test` there
+     finds no test project and exits 0 silently, so the parser saw
+     0 failed / 0 passed and the run read that as "no failures".
+     Reproduced in the sandbox: `dotnet test --no-restore` in
+     `demo/Calculator` exits 0 with no output at all.
+- **Why it matters:** a bare status code hid the real cause and cost
+  a full round trip; a silent 0-test run would have let the agent
+  diagnose "no failure" on a PR whose test genuinely fails — the
+  exact failure the demo exists to show.
+- **Fix:** default Gemini model is now `gemini-3.5-flash-lite`
+  (Google's named replacement for 2.5-flash; listed Stable; direct
+  REST tests on new keys confirm it answers). Both model providers
+  now include the provider's own error body (redacted) in the
+  exception, so the next failure names its cause. The workspace is
+  now the demo root with a classic `demo/Calculator.sln` (both
+  projects), so bare `dotnet test` runs the test project — the same
+  layout the demo repo already uses.
+- **Test evidence:** 4 new tests in
+  `tests/PrSentinel.Tests/ModelProviderTests.cs` (404 includes the
+  error body for Gemini and Groq; 200 parses; the demo .sln exists
+  and lists both projects). Full suite passes via the reflection
+  runner; `dotnet build demo/Calculator.sln` succeeds with 0 errors.
+  A live re-run on Haider's Windows machine is still needed to
+  confirm the fixed build end to end.
+- **Lesson recorded:** verify a model ID against the provider's
+  deprecation list, not just its existence in the model list (the
+  retired 2.5 models are still listed); and never trust a test
+  step that reports 0 failures without also reporting how many
+  tests ran — a run with 0 passed and 0 failed means the tests
+  never executed.

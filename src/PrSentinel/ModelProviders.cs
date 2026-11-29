@@ -40,7 +40,15 @@ public sealed class GeminiProvider : IModelProvider
         };
         req.Content = JsonContent.Create(payload);
         using var res = await _http.SendAsync(req, ct);
-        res.EnsureSuccessStatusCode();
+        if (!res.IsSuccessStatusCode)
+        {
+            // Surface the provider's own error body: it names the real
+            // cause (e.g. a retired model), which a bare status code hides.
+            // A bare 404 cost a full live-run round trip on 2026-11-29.
+            var body = await res.Content.ReadAsStringAsync(ct);
+            throw new HttpRequestException(
+                $"Gemini call failed: {(int)res.StatusCode} {res.StatusCode}. {Redactor.Summarize(body, 500)}");
+        }
         var json = await res.Content.ReadFromJsonAsync<JsonElement>(ct);
         return json.GetProperty("candidates")[0].GetProperty("content").GetProperty("parts")[0]
             .GetProperty("text").GetString() ?? "";
@@ -78,7 +86,12 @@ public sealed class GroqProvider : IModelProvider
         };
         req.Content = JsonContent.Create(payload);
         using var res = await _http.SendAsync(req, ct);
-        res.EnsureSuccessStatusCode();
+        if (!res.IsSuccessStatusCode)
+        {
+            var body = await res.Content.ReadAsStringAsync(ct);
+            throw new HttpRequestException(
+                $"Groq call failed: {(int)res.StatusCode} {res.StatusCode}. {Redactor.Summarize(body, 500)}");
+        }
         var json = await res.Content.ReadFromJsonAsync<JsonElement>(ct);
         return json.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString() ?? "";
     }

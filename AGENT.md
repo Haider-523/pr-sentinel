@@ -14,8 +14,10 @@ JSONL audit trail, live status via `status` command. See `README.md` and
 `SAFETY.md` for the full design.
 
 ## Runtime models actually used
-- Primary: Gemini, model `gemini-2.5-flash` (configurable via `GEMINI_MODEL`),
-  REST v1beta `generateContent`.
+- Primary: Gemini, model `gemini-3.5-flash-lite` (configurable via `GEMINI_MODEL`),
+  REST v1beta `generateContent`. This replaced `gemini-2.5-flash` on
+  2026-11-29: Google deprecated the 2.5 models for new keys, so a new key
+  gets a 404 from `generateContent` (verified in the first live run).
 - Alternate: Groq, model `llama-3.3-70b-versatile` (configurable via
   `GROQ_MODEL`), OpenAI-compatible chat completions endpoint.
 - Offline: no key configured → the agent abstains (`NOT FOUND`), never

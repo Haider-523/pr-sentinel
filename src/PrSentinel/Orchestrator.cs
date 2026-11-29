@@ -114,7 +114,11 @@ public sealed class Orchestrator
             // RunningTests — disposable copy is the caller's responsibility in
             // this version: tests run against a local checkout dir if present,
             // otherwise this step reports that no workspace was supplied.
-            // The demo path supplies ./demo/Calculator as the workspace.
+            // The demo path supplies ./demo as the workspace: it holds
+            // Calculator.sln, so bare `dotnet test` at the root runs the
+            // test project. Pointing at demo/Calculator (the app project
+            // alone) finds no tests and reports 0 failures — that was a
+            // real bug, caught by the first live run (2026-11-29).
             Transition(RunState.RunningTests, "RunTests", "Running tests in Docker (or local dev mode if explicitly enabled)", "running", "Docker isolation; fixed command policy");
             var workspace = FindWorkspace(opts);
             TestResult testResult;
@@ -253,10 +257,13 @@ public sealed class Orchestrator
     private static string? FindWorkspace(RunOptions opts)
     {
         // Demo workspace takes precedence for the seeded demo; a real checkout
-        // can be supplied via PRSENTINEL_WORKSPACE.
+        // can be supplied via PRSENTINEL_WORKSPACE. The workspace must be
+        // the demo root (with Calculator.sln), not the app project folder:
+        // `dotnet test` in demo/Calculator finds no test project and
+        // silently reports 0 tests, which the run then reads as 0 failures.
         var env = Environment.GetEnvironmentVariable("PRSENTINEL_WORKSPACE");
         if (!string.IsNullOrEmpty(env) && Directory.Exists(env)) return env;
-        var demo = Path.Combine(Directory.GetCurrentDirectory(), "demo", "Calculator");
+        var demo = Path.Combine(Directory.GetCurrentDirectory(), "demo");
         if (Directory.Exists(demo)) return demo;
         return null;
     }

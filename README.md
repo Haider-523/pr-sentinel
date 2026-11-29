@@ -65,7 +65,7 @@ prsentinel version
 ## What it costs
 
 - No model key: $0, but the diagnosis will just say it does not know.
-- Gemini `gemini-2.5-flash`: about $0.01 to $0.05 per run (estimate).
+- Gemini `gemini-3.5-flash-lite`: about $0.01 to $0.05 per run (estimate).
 - Groq `llama-3.3-70b-versatile`: free tier at the time of writing.
 - Each run stops at 50 steps, 10 model calls, or $1.00, whichever comes first.
 
