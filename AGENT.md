@@ -44,6 +44,11 @@ JSONL audit trail, live status via `status` command. See `README.md` and
   only for a validated fix.
 - No host execution of PR code; tests run in Docker with CPU/memory/
   process/time limits, no credentials or Docker socket mounted.
+  Note on the verified live run (29 Nov 2026, run dfedb6d64291): the
+  agent itself ran inside a Docker container on a locked-down Windows
+  machine, so the tests executed container-local inside that same
+  container (no nested Docker available there). No PR code ran on the
+  host machine. The trace records this honestly (docker=false).
 
 ## Cost
 Hard caps per run: 50 steps, 10 LLM calls, $1.00 estimated spend.
