@@ -94,7 +94,7 @@ Full details are in `SAFETY.md`. In short: read-only by default, writes only to 
 - Docker is needed for test runs. Without it, tests do not run.
 - A draft PR only opens in `sandbox-live`, for a repo you allowed, and only after the fix passes the tests in a throwaway copy. In `dry-run` it just tells you what it would open.
 - Trap Pack results are in `tests/trap-pack/RESULTS.md`. First run: 11 pass, 3 fail, 6 partial. After the fixes: 13 pass, 0 fail, 7 partial. The original report and both trace files are kept in the repo.
-- No live Gemini or Groq call has been verified from the build machine yet (no keys stored there). The providers follow the documented API, and the offline path is tested.
+- Live run verified on 29 Nov 2026 (run dfedb6d64291): Gemini gemini-3.5-flash-lite read a real PR, found the failing test, posted a review comment, and opened a draft PR after the fix passed the tests. The trace is in traces/. Groq has not been used in a live run yet.
 
 ## Tests
 

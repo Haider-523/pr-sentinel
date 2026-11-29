@@ -21,9 +21,11 @@ JSONL audit trail, live status via `status` command. See `README.md` and
 - Alternate: Groq, model `llama-3.3-70b-versatile` (configurable via
   `GROQ_MODEL`), OpenAI-compatible chat completions endpoint.
 - Offline: no key configured → the agent abstains (`NOT FOUND`), never
-  invents a diagnosis. No live Gemini/Groq call has been verified from the
-  build sandbox yet (no keys stored there); provider code follows the
-  documented REST contracts and the offline path is covered by tests.
+  invents a diagnosis. Live Gemini call verified 29 Nov 2026 (run
+  dfedb6d64291, trace in traces/): real PR, real failing test, real
+  comment, real draft PR. Groq has not been used in a live run yet.
+  Provider code follows the documented REST contracts and the offline
+  path is covered by tests.
 
 ## AI tools used to build this project
 - Meta Muse Code (Muse Spark) — sole implementation agent: all project
