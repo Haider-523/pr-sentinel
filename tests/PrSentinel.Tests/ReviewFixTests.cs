@@ -90,6 +90,41 @@ public class ReviewFixTests
     }
 
     [Fact]
+    public void DotEnv_SetsMissingVars_AndNeverOverrides()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "prs-dotenv-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(dir);
+        var suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+        var keyA = "PRSENTINEL_TEST_DOTENV_A_" + suffix;
+        var keyB = "PRSENTINEL_TEST_DOTENV_B_" + suffix;
+        var keyC = "PRSENTINEL_TEST_DOTENV_C_" + suffix;
+        var path = Path.Combine(dir, ".env");
+        try
+        {
+            Environment.SetEnvironmentVariable(keyC, "from-shell");
+            File.WriteAllText(path, $"# a comment\n\n{keyA}=from-dotenv\n{keyB}=\"quoted value\"\n{keyC}=from-dotenv\nbadline-without-equals\n");
+            DotEnv.Load(path);
+            Assert.Equal("from-dotenv", Environment.GetEnvironmentVariable(keyA));
+            Assert.Equal("quoted value", Environment.GetEnvironmentVariable(keyB));
+            Assert.Equal("from-shell", Environment.GetEnvironmentVariable(keyC));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(keyA, null);
+            Environment.SetEnvironmentVariable(keyB, null);
+            Environment.SetEnvironmentVariable(keyC, null);
+            try { Directory.Delete(dir, recursive: true); } catch { /* best effort */ }
+        }
+    }
+
+    [Fact]
+    public void DotEnv_MissingFile_DoesNothing()
+    {
+        // Must not throw when there is no .env file.
+        DotEnv.Load(Path.Combine(Path.GetTempPath(), "prs-no-such-env-" + Guid.NewGuid().ToString("N")[..8], ".env"));
+    }
+
+    [Fact]
     public void AuditTrail_TamperedLine_FailsVerification()
     {
         var dir = Path.Combine(Path.GetTempPath(), "prs-trail-" + Guid.NewGuid().ToString("N")[..8]);

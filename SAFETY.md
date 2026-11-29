@@ -29,18 +29,20 @@ them.
   against retrieved data. The model must abstain when evidence is
   insufficient.
 - **Limits:** 50 steps, 10 LLM calls, per-tool + overall timeouts,
-  estimated-spend cap. Bounded exponential backoff for reads only;
+  estimated-spend cap. Evidence text is capped at 120,000 chars;
+  Base64 scan is capped at 100 tokens. Bounded exponential backoff for reads only;
   writes are never retried blindly.
 
 ## Kill switch
-Three paths, one token: Ctrl+C, `prsentinel stop --run-id X`, and an
-external stop file in the runs directory. The token propagates to every
+Three paths, one token: Ctrl+C, the `stop` command, and an
+external stop file in the runs directory. Run it as
+`dotnet run --project src/PrSentinel -- stop --run-id X`. The token propagates to every
 tool, including Docker (process tree killed). No new tool calls after
 activation. Safe cleanup + final cancellation trace. Response time is
 recorded in the trace.
 
 ## Live monitoring
-`prsentinel status --run-id X` reads the run's `status.json` from another
+`dotnet run --project src/PrSentinel -- status --run-id X` reads the run's `status.json` from another
 terminal: current state, current tool, duration, last result, errors,
 steps and LLM calls so far.
 

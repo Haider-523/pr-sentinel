@@ -3,6 +3,7 @@ using PrSentinel;
 var cliArgs = Environment.GetCommandLineArgs().Skip(1).ToArray();
 if (cliArgs.Length == 0) { PrintHelp(); return 0; }
 
+DotEnv.Load();
 var cfg = SentinelConfig.Load();
 var cmd = cliArgs[0].ToLowerInvariant();
 
@@ -28,7 +29,7 @@ try
             Console.WriteLine("  GEMINI_MODEL, GROQ_MODEL, PRSENTINEL_PROVIDER=gemini|groq");
             Console.WriteLine("  PRSENTINEL_ALLOWED_REPOS=owner/repo,owner/repo2");
             Console.WriteLine("  PRSENTINEL_MODE=dry-run|sandbox-live   (default dry-run; writes disabled unless sandbox-live + allowlisted)");
-            Console.WriteLine("Or use .NET User Secrets in development. See README.md.");
+            Console.WriteLine("Or use .NET User Secrets in development, or a .env file in the working directory (shell variables win). See README.md.");
             return 0;
         case "run":
         {
