@@ -15,7 +15,6 @@ public sealed record SentinelConfig
     public List<string> AllowedRepos { get; init; } = new();
     public int MaxSteps { get; init; } = 50;
     public int MaxLlmCalls { get; init; } = 10;
-    public int MaxInputTokens { get; init; } = 60000;
     public int MaxOutputTokens { get; init; } = 4000;
     public double MaxSpendUsd { get; init; } = 1.00;
     public int PerToolTimeoutSeconds { get; init; } = 300;

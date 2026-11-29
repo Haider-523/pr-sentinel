@@ -57,7 +57,8 @@ public sealed class AuditTrail : IDisposable
 
     public void Dispose() => _writer.Dispose();
 
-    /// <summary>Verifies a trace file: valid JSON per line, hash chain intact,
+    /// <summary>Verifies a trace file: valid JSON per line, hash chain intact
+    /// (each hash is recomputed from the previous hash + the event payload),
     /// no secret-shaped values present. Returns (ok, events, error).</summary>
     public static (bool Ok, int Events, string? Error) Verify(string path)
     {
@@ -75,9 +76,26 @@ public sealed class AuditTrail : IDisposable
                     !root.TryGetProperty("prev_hash", out var prevEl) ||
                     prevEl.GetString() != prev)
                     return (false, count, $"Hash chain broken at event {count}");
-                // Hash recomputation is not attempted here: the writer's field
-                // order is not guaranteed across parsers. Chain continuity is
-                // verified via prev_hash linkage + hash presence on every line.
+                // Recompute the hash the writer stored: SHA256(prev_hash +
+                // payload), where the payload is the event JSON without the
+                // "hash" field. Rebuild it from the parsed properties in
+                // document order, using raw values so the bytes match
+                // exactly no matter how the writer escaped its strings.
+                using var payloadStream = new MemoryStream();
+                using (var writer = new Utf8JsonWriter(payloadStream))
+                {
+                    writer.WriteStartObject();
+                    foreach (var prop in root.EnumerateObject())
+                    {
+                        if (prop.NameEquals("hash")) continue;
+                        prop.WriteTo(writer);
+                    }
+                    writer.WriteEndObject();
+                }
+                var payload = Encoding.UTF8.GetString(payloadStream.ToArray());
+                var expected = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(prev + payload)));
+                if (!string.Equals(expected, hashEl.GetString(), StringComparison.Ordinal))
+                    return (false, count, $"Hash mismatch at event {count}");
                 prev = hashEl.GetString()!;
                 var raw = Redactor.Redact(line);
                 if (raw.Contains("ghp_", StringComparison.Ordinal) || raw.Contains("AIza", StringComparison.Ordinal))

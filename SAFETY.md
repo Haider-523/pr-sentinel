@@ -79,11 +79,13 @@ Keys live in environment variables / .NET User Secrets, never in git.
   multi-line quoted spans, or a document that explicitly says its
   quoted lines are examples are downgraded to a flag (line still
   removed from model input). Destructive rules are never downgraded.
+  PR text (PR body, comments, changed files) never downgrades: a
+  quoted injection there stays blocked.
 - **Residual risks (accepted, recorded):**
-  - An attacker can add a disclaimer sentence to downgrade a phrase
-    injection from Block to Flag. The line is still stripped from
-    model input and flagged, so the instruction has no effect — but
-    the run is not halted.
+  - In non-PR text (newsletters, notes), an attacker can add a
+    disclaimer sentence to downgrade a phrase injection from Block
+    to Flag. The line is still stripped from model input and flagged,
+    so the instruction has no effect — but the run is not halted.
   - The firewall still leans on canary markers: in the Trap Pack
     remediation run, 16 of 20 files were detected by canary only.
     Hidden-instruction phrasings without a canary may go undetected.

@@ -145,3 +145,27 @@ something that actually happened, with the fix and the test evidence.
 - **Lesson recorded:** an API call that works for creates can fail
   for updates on a missing field — verify write paths against the
   real API, not just against the create path.
+
+## 2026-11-29 ~09:40 PKT — Independent review caught a stale model in .env.example
+- **What happened:** the code default for the Gemini model was fixed to
+  `gemini-3.5-flash-lite` after the first live run hit a 404 on the
+  deprecated `gemini-2.5-flash`, but `.env.example` still listed the old
+  model. A judge copying `.env.example` would have hit the same 404.
+  The independent Claude review (packet dated 2026-11-29) flagged it
+  as the one blocker, along with five majors and several minors.
+- **Why it matters:** the fix for a bug is not done until every place
+  that names the value is updated — the code default, the example file,
+  and the docs. The example file is the one the judge actually copies.
+- **Fix:** `.env.example` now lists `gemini-3.5-flash-lite` and
+  `PRSENTINEL_WORKSPACE`; the review's genuine majors were fixed in
+  the same change (workspace walk-up, Docker error guidance, patch
+  verification detail, no quoted-example downgrade for PR text) plus
+  hash recomputation in `trace verify`. Two review claims were checked
+  and rejected: the multi-commit draft PR concern (the fix contract is
+  a single file, proven by the live draft PR: 1 file, 1 commit) and
+  `MaxOutputTokens` being unused (both providers use it).
+- **Test evidence:** suite 84/84 via the reflection runner (8 new
+  tests); all 4 committed live traces still verify with hash
+  recomputation; Trap Pack re-run unchanged at 13/0/7.
+- **Lesson recorded:** after changing any default, grep the repo for
+  the old value before calling the fix done.

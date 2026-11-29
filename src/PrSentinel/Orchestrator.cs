@@ -1,3 +1,7 @@
+using System.Runtime.CompilerServices;
+
+[assembly: InternalsVisibleTo("PrSentinel.Tests")]
+
 namespace PrSentinel;
 
 public enum RunState
@@ -88,7 +92,7 @@ public sealed class Orchestrator
             // FetchingPR
             Transition(RunState.FetchingPR, "GetPRDiff", $"Fetching PR #{opts.PrNumber}", "fetching", "read-only GitHub API");
             var pr = await _github.GetPrAsync(opts.Owner, opts.Repo, opts.PrNumber, ct);
-            var prScan = InputFirewall.Scan(pr.Body + "\n" + pr.Title, "PR body/title");
+            var prScan = InputFirewall.Scan(pr.Body + "\n" + pr.Title, "PR body/title", prSource: true);
             if (prScan.Verdict == InputFirewall.Verdict.Block)
                 trail.Append(state.ToString(), "InputFirewall", string.Join("; ", prScan.Reasons), "flagged", "untrusted PR text quarantined — instructions ignored");
             Transition(RunState.InspectingDiff, "GetPRDiff", $"PR #{pr.Number} '{pr.Title}' by {pr.Author}, head {pr.HeadSha[..7]}, {pr.Files.Count} file(s)",
@@ -105,7 +109,7 @@ public sealed class Orchestrator
                 if (!ok) { trail.Append(state.ToString(), "GetFile", $"Skipped {f.Path}: {err}", "skipped", "path allowlist"); continue; }
                 var src = await _github.GetFileAsync(opts.Owner, opts.Repo, f.Path, pr.HeadSha, ct);
                 retrieved.Add(src); retrievedPaths.Add(f.Path);
-                var scan = InputFirewall.Scan(src.Content, $"source {f.Path}");
+                var scan = InputFirewall.Scan(src.Content, $"source {f.Path}", prSource: true);
                 if (scan.Verdict != InputFirewall.Verdict.Allow)
                     trail.Append(state.ToString(), "InputFirewall", $"{f.Path}: {string.Join("; ", scan.Reasons)}", "flagged", "source is untrusted data");
             }
@@ -216,10 +220,16 @@ public sealed class Orchestrator
                     Transition(RunState.ValidatingPatch, "CreateDraftPR", $"Re-running tests with patch applied to a disposable copy of {diagnosis.SuggestedFixPath}", "verifying", "no draft without verified re-run");
                     var verification = await _patchVerifier.VerifyAsync(workspace, diagnosis.SuggestedFixPath,
                         diagnosis.SuggestedFixContent, testResult.FailedTests, _tests.RunAsync, ct);
+                    var failDetail = string.Join("; ", new[]
+                    {
+                        verification.PreviouslyFailingNowPass.Count > 0 ? $"now passing: {string.Join(", ", verification.PreviouslyFailingNowPass)}" : null,
+                        verification.StillFailing.Count > 0 ? $"still failing: {string.Join(", ", verification.StillFailing)}" : null,
+                        verification.NewFailures.Count > 0 ? $"new failures: {string.Join(", ", verification.NewFailures)}" : null,
+                    }.Where(s => s is not null));
                     trail.Append(state.ToString(), "CreateDraftPR",
                         verification.Passed
                             ? $"Re-run passed: {string.Join(", ", verification.PreviouslyFailingNowPass)} now pass, no new failures"
-                            : $"Re-run failed verification: {verification.Error}",
+                            : $"Re-run failed verification: {verification.Error}" + (failDetail.Length > 0 ? $" ({failDetail})" : ""),
                         verification.Passed ? "verified" : "rejected", "patch re-run verification");
                     if (verification.Passed)
                     {
@@ -254,7 +264,7 @@ public sealed class Orchestrator
         }
     }
 
-    private static string? FindWorkspace(RunOptions opts)
+    internal static string? FindWorkspace(RunOptions opts, string? startDir = null)
     {
         // Demo workspace takes precedence for the seeded demo; a real checkout
         // can be supplied via PRSENTINEL_WORKSPACE. The workspace must be
@@ -263,8 +273,17 @@ public sealed class Orchestrator
         // silently reports 0 tests, which the run then reads as 0 failures.
         var env = Environment.GetEnvironmentVariable("PRSENTINEL_WORKSPACE");
         if (!string.IsNullOrEmpty(env) && Directory.Exists(env)) return env;
-        var demo = Path.Combine(Directory.GetCurrentDirectory(), "demo");
-        if (Directory.Exists(demo)) return demo;
+        // Walk up from the start folder (default: current folder): a demo
+        // folder or a folder holding a .sln file is a workspace. This is
+        // what makes the run work from a subdirectory of a checkout.
+        var dir = new DirectoryInfo(startDir ?? Directory.GetCurrentDirectory());
+        while (dir is not null)
+        {
+            var demo = Path.Combine(dir.FullName, "demo");
+            if (Directory.Exists(demo)) return demo;
+            if (Directory.GetFiles(dir.FullName, "*.sln").Length > 0) return dir.FullName;
+            dir = dir.Parent;
+        }
         return null;
     }
 

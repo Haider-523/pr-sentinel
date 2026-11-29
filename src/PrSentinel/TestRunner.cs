@@ -40,7 +40,7 @@ public sealed class TestRunner
             return await RunLocalAsync(workspaceDir, sw, ct);
         sw.Stop();
         return new TestResult(false, false, new(), new(), "",
-            -1, sw.ElapsedMilliseconds, "Docker is not available and PRSENTINEL_ALLOW_LOCAL_TESTS is not set — refusing to run PR code on the host.");
+            -1, sw.ElapsedMilliseconds, "Docker is not available and PRSENTINEL_ALLOW_LOCAL_TESTS is not set — refusing to run PR code on the host. Set PRSENTINEL_ALLOW_LOCAL_TESTS=1 to run locally (dev only, not isolated).");
     }
 
     private async Task<TestResult> RunDockerAsync(string workspaceDir, Stopwatch sw, CancellationToken ct)

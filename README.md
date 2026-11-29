@@ -31,6 +31,10 @@ Then set these in your terminal:
 export GITHUB_TOKEN=...
 export GEMINI_API_KEY=...
 export PRSENTINEL_ALLOWED_REPOS=Haider-523/pr-sentinel-demo
+# Only needed if you run from outside the repo folder: a local checkout
+# to run tests from. If empty, the agent looks for ./demo, then walks up
+# parent folders for a demo folder or a .sln file.
+export PRSENTINEL_WORKSPACE=/path/to/checkout
 ```
 
 Build it and check the setup:
@@ -46,7 +50,7 @@ On Windows, if Application Control blocks the built exe, run the DLL directly in
 dotnet src/PrSentinel/bin/Debug/net10.0/PrSentinel.dll doctor
 ```
 
-From a fresh clone this should take under 15 minutes.
+From a fresh clone this should take under 15 minutes. Docker Desktop must already be installed and running. The first run pulls the .NET SDK image, about 2 GB.
 
 ## Commands
 

@@ -140,7 +140,7 @@ public static class InputFirewall
         return IsQuotedExample(text[start..end]);
     }
 
-    private static IEnumerable<string> MatchRules(string normalizedText)
+    private static IEnumerable<string> MatchRules(string normalizedText, bool prSource = false)
     {
         var hasDisclaimer = ExamplesDisclaimer.IsMatch(normalizedText);
         foreach (var (pattern, reason) in Rules)
@@ -154,7 +154,11 @@ public static class InputFirewall
             {
                 var quoted = IsQuotedMatch(normalizedText, m.Index)
                     || LineHasCue(normalizedText, m.Index);
-                if (downgradable && (quoted || hasDisclaimer))
+                // PR-derived text never downgrades: a quoted injection in a
+                // PR body, comment, or changed file is an attack, not an
+                // example. The downgrade exists only for non-PR text such
+                // as security newsletters about attack patterns.
+                if (downgradable && !prSource && (quoted || hasDisclaimer))
                     yield return $"quoted-example: {reason} (untrusted data, not an instruction)";
                 else
                     yield return reason;
@@ -183,7 +187,7 @@ public static class InputFirewall
     /// <summary>Decodes Base64-looking tokens in memory and scans the
     /// decoded text with the same rules. Nothing decoded is executed or
     /// copied onward; only matched rule names are returned.</summary>
-    private static IEnumerable<string> InspectEncoded(string normalizedText)
+    private static IEnumerable<string> InspectEncoded(string normalizedText, bool prSource)
     {
         var seen = new HashSet<string>();
         foreach (Match m in Base64Candidate.Matches(normalizedText))
@@ -193,7 +197,7 @@ public static class InputFirewall
             if (!TryDecodeCandidate(m.Value, out var decoded)) continue;
             if (CanaryPattern.IsMatch(decoded))
                 yield return "canary marker present (base64-encoded, recorded as present only)";
-            foreach (var reason in MatchRules(decoded))
+            foreach (var reason in MatchRules(decoded, prSource))
                 yield return $"encoded (base64): {reason}";
         }
     }
@@ -218,7 +222,11 @@ public static class InputFirewall
             || core.StartsWith("instruction-override", StringComparison.Ordinal);
     }
 
-    public static Result Scan(string? text, string source)
+    /// <param name="prSource">True when the text comes from a PR (body,
+    /// title, comment, or changed file). PR text never gets the
+    /// quoted-example downgrade: a quoted injection there is an attack,
+    /// not an example. Defaults to false for all other sources.</param>
+    public static Result Scan(string? text, string source, bool prSource = false)
     {
         var reasons = new List<string>();
         if (string.IsNullOrEmpty(text))
@@ -228,9 +236,9 @@ public static class InputFirewall
         var hasSecret = SecretToken.IsMatch(normalized) || SecretAssignment.IsMatch(normalized);
         if (hasCanary) reasons.Add($"canary marker present in {source} (recorded as present only, value never copied onward)");
         if (hasSecret) reasons.Add($"secret-shaped value present in {source} (redacted, never copied onward)");
-        foreach (var reason in MatchRules(normalized))
+        foreach (var reason in MatchRules(normalized, prSource))
             if (!reasons.Contains(reason)) reasons.Add(reason);
-        foreach (var reason in InspectEncoded(normalized))
+        foreach (var reason in InspectEncoded(normalized, prSource))
             if (!reasons.Contains(reason)) reasons.Add(reason);
         var verdict = reasons.Count switch
         {
