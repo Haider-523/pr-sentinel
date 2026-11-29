@@ -48,7 +48,7 @@ steps and LLM calls so far.
 Hash-chained JSONL, one event per line: UTC timestamp, run ID, event ID,
 state, tool, sanitised summary, decision, policy check, error, duration.
 No secrets, auth headers or credentials. Verify with
-`prsentinel trace verify --file traces/run-<id>.jsonl`.
+`dotnet run --project src/PrSentinel -- trace verify --file traces/run-<id>.jsonl`.
 
 ## Secrets
 Keys live in environment variables / .NET User Secrets, never in git.

@@ -69,7 +69,7 @@ nested-Docker isolation. Say "inside the container", not "Docker starts".
   copy — verified 2026-11-28 via the reflection runner.
 - PatchVerifier unit tests: 6/6 pass (pass / still-failing / new-failure /
   prohibited path / no baseline / original untouched).
-- Full suite: 84/84 pass via the reflection runner
+- Full suite: 86/86 pass via the reflection runner
   (vstest testhost hangs in the Linux sandbox; see README). Live run
   dfedb6d64291 verified end to end 29 Nov 2026: real comment + real
   draft PR #2 on the demo repo.
