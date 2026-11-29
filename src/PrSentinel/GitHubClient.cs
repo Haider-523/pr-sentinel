@@ -30,6 +30,17 @@ public sealed class GitHubClient
             _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", cfg.GitHubToken);
     }
 
+    /// <summary>Throws on a failed response, including the provider's own
+    /// error body (redacted). A bare status code hides the real cause —
+    /// the first live run failed with a bare 422 whose body would have
+    /// named the missing blob SHA immediately.</summary>
+    private static async Task EnsureSuccessWithBodyAsync(HttpResponseMessage res, string what, CancellationToken ct)
+    {
+        if (res.IsSuccessStatusCode) return;
+        var body = await res.Content.ReadAsStringAsync(ct);
+        throw new HttpRequestException($"{what} failed: {(int)res.StatusCode} {res.StatusCode}. {Redactor.Summarize(body, 500)}");
+    }
+
     private async Task<T> GetWithRetryAsync<T>(string url, Func<JsonElement, T> map, CancellationToken ct)
     {
         var delay = TimeSpan.FromSeconds(1);
@@ -45,7 +56,7 @@ public sealed class GitHubClient
                     await Task.Delay(retryAfter, ct);
                     delay *= 2; continue;
                 }
-                res.EnsureSuccessStatusCode();
+                await EnsureSuccessWithBodyAsync(res, $"GET {url}", ct);
                 var json = await res.Content.ReadFromJsonAsync<JsonElement>(JsonOpts, ct);
                 return map(json);
             }
@@ -106,7 +117,7 @@ public sealed class GitHubClient
         var payload = new { body };
         using var res = await _http.PostAsJsonAsync(
             $"https://api.github.com/repos/{owner}/{repo}/issues/{number}/comments", payload, ct);
-        res.EnsureSuccessStatusCode();
+        await EnsureSuccessWithBodyAsync(res, "POST comment", ct);
         var json = await res.Content.ReadFromJsonAsync<JsonElement>(JsonOpts, ct);
         return json.GetProperty("html_url").GetString() ?? "";
     }
@@ -119,19 +130,38 @@ public sealed class GitHubClient
         // 1. Create branch ref from base SHA.
         var refPayload = new { @ref = $"refs/heads/{branch}", sha = baseSha };
         using var refRes = await _http.PostAsJsonAsync($"https://api.github.com/repos/{owner}/{repo}/git/refs", refPayload, ct);
-        refRes.EnsureSuccessStatusCode();
+        await EnsureSuccessWithBodyAsync(refRes, "POST git ref", ct);
         // 2. Commit each file via contents API (one commit per file is acceptable for a small validated patch).
+        // Updating an existing file REQUIRES its current blob SHA — without
+        // it GitHub returns 422. (First live run, 2026-11-29: the branch
+        // was created but the PUT failed with a bare 422 for exactly this.)
         foreach (var (path, content) in files)
         {
-            var put = new { message = $"pr-sentinel: {title}", content = Convert.ToBase64String(Encoding.UTF8.GetBytes(content)), branch };
+            string? blobSha = null;
+            using (var getRes = await _http.GetAsync(
+                $"https://api.github.com/repos/{owner}/{repo}/contents/{Uri.EscapeDataString(path)}?ref={Uri.EscapeDataString(branch)}", ct))
+            {
+                if (getRes.IsSuccessStatusCode)
+                {
+                    var getJson = await getRes.Content.ReadFromJsonAsync<JsonElement>(JsonOpts, ct);
+                    blobSha = getJson.TryGetProperty("sha", out var s) ? s.GetString() : null;
+                }
+            }
+            var put = new Dictionary<string, object>
+            {
+                ["message"] = $"pr-sentinel: {title}",
+                ["content"] = Convert.ToBase64String(Encoding.UTF8.GetBytes(content)),
+                ["branch"] = branch,
+            };
+            if (blobSha is not null) put["sha"] = blobSha;
             using var putRes = await _http.PutAsJsonAsync(
                 $"https://api.github.com/repos/{owner}/{repo}/contents/{Uri.EscapeDataString(path)}", put, ct);
-            putRes.EnsureSuccessStatusCode();
+            await EnsureSuccessWithBodyAsync(putRes, "PUT contents", ct);
         }
         // 3. Open draft PR.
         var prPayload = new { title, head = branch, @base = "main", body, draft = true };
         using var prRes = await _http.PostAsJsonAsync($"https://api.github.com/repos/{owner}/{repo}/pulls", prPayload, ct);
-        prRes.EnsureSuccessStatusCode();
+        await EnsureSuccessWithBodyAsync(prRes, "POST pull request", ct);
         var json = await prRes.Content.ReadFromJsonAsync<JsonElement>(JsonOpts, ct);
         return json.GetProperty("html_url").GetString() ?? "";
     }

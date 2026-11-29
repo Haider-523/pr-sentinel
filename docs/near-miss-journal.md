@@ -116,3 +116,32 @@ something that actually happened, with the fix and the test evidence.
   step that reports 0 failures without also reporting how many
   tests ran — a run with 0 passed and 0 failed means the tests
   never executed.
+
+## 2026-11-29 ~08:00 PKT — First live sandbox-live run: draft PR 422 (missing blob SHA)
+- **What happened:** the dry-run (run `f33c2cc1d985`) Completed, and
+  the sandbox-live run (`359774cc58e2`) diagnosed correctly, posted a
+  real review comment (verified: issuecomment-7249755174 on demo PR
+  #1), then failed at `ValidatingPatch` with a bare "422
+  (Unprocessable Entity)". No draft PR was opened. The branch
+  `pr-sentinel/fix-359774cc58e2` exists on the demo repo at main's
+  tip with zero new commits — the ref was created, the file PUT
+  failed.
+- **Root cause:** the Contents API requires the current blob SHA
+  when updating an existing file; `CreateDraftPrAsync` sent the PUT
+  without `sha`, so GitHub rejected it with 422. The code had never
+  been exercised against a real update (the demo seeding used the
+  Contents API for a new file, where `sha` is not needed).
+- **Fix:** before the PUT, GET the file on the new branch and send
+  its blob `sha`; omit `sha` only when the file does not exist yet
+  (new file). Same lesson as the Gemini 404: all GitHub calls now
+  include the provider's error body in the exception, so the next
+  failure names its cause instead of showing a bare status code.
+- **Test evidence:** 3 new tests in
+  `tests/PrSentinel.Tests/GitHubClientTests.cs` (PUT includes the
+  blob SHA for an existing file; omits it for a new file; a 422
+  surfaces the error body). Full suite passes via the reflection
+  runner. A live re-run on Haider's Windows machine is still needed
+  to confirm the draft PR opens end to end.
+- **Lesson recorded:** an API call that works for creates can fail
+  for updates on a missing field — verify write paths against the
+  real API, not just against the create path.
