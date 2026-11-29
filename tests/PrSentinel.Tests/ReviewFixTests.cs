@@ -73,6 +73,23 @@ public class ReviewFixTests
     }
 
     [Fact]
+    public void CapEvidenceText_ShortText_Unchanged()
+    {
+        Assert.Equal("small evidence", Orchestrator.CapEvidenceText("small evidence"));
+    }
+
+    [Fact]
+    public void CapEvidenceText_LongText_TruncatedWithMarker()
+    {
+        var longText = new string('x', 200_000);
+        var capped = Orchestrator.CapEvidenceText(longText);
+        Assert.True(capped.Length < longText.Length);
+        Assert.StartsWith(new string('x', 100), capped);
+        Assert.Contains("evidence truncated", capped);
+        Assert.Equal(Orchestrator.MaxEvidenceChars, capped.IndexOf("\n[... evidence truncated", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void AuditTrail_TamperedLine_FailsVerification()
     {
         var dir = Path.Combine(Path.GetTempPath(), "prs-trail-" + Guid.NewGuid().ToString("N")[..8]);

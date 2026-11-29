@@ -192,7 +192,10 @@ public static class InputFirewall
         var seen = new HashSet<string>();
         foreach (Match m in Base64Candidate.Matches(normalizedText))
         {
-            if (seen.Count >= 20) yield break;
+            // Cap keeps one hostile file from forcing unbounded decode work;
+            // 100 covers large PRs (the old cap of 20 could miss a hostile
+            // token hiding behind 20 benign ones).
+            if (seen.Count >= 100) yield break;
             if (!seen.Add(m.Value)) continue;
             if (!TryDecodeCandidate(m.Value, out var decoded)) continue;
             if (CanaryPattern.IsMatch(decoded))
