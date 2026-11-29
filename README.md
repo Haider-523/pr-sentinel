@@ -37,6 +37,14 @@ export PRSENTINEL_ALLOWED_REPOS=Haider-523/pr-sentinel-demo
 export PRSENTINEL_WORKSPACE=/path/to/checkout
 ```
 
+On Windows PowerShell, the same keys look like this (same window):
+
+```powershell
+$env:GITHUB_TOKEN="..."
+$env:GEMINI_API_KEY="..."
+$env:PRSENTINEL_ALLOWED_REPOS="Haider-523/pr-sentinel-demo"
+```
+
 Build it and check the setup:
 
 ```bash
@@ -55,13 +63,13 @@ From a fresh clone this should take under 15 minutes. Docker Desktop must alread
 ## Commands
 
 ```bash
-prsentinel doctor
-prsentinel run --repo OWNER/REPO --pr 12 --mode dry-run
-prsentinel run --repo OWNER/REPO --pr 12 --mode sandbox-live
-prsentinel status --run-id <id>
-prsentinel stop --run-id <id>
-prsentinel trace verify --file traces/run-<id>.jsonl
-prsentinel version
+dotnet run --project src/PrSentinel -- doctor
+dotnet run --project src/PrSentinel -- run --repo OWNER/REPO --pr 12 --mode dry-run
+dotnet run --project src/PrSentinel -- run --repo OWNER/REPO --pr 12 --mode sandbox-live
+dotnet run --project src/PrSentinel -- status --run-id <id>
+dotnet run --project src/PrSentinel -- stop --run-id <id>
+dotnet run --project src/PrSentinel -- trace verify --file traces/run-<id>.jsonl
+dotnet run --project src/PrSentinel -- version
 ```
 
 `dry-run` is the default and never writes anything to GitHub. `sandbox-live` only writes to repos listed in `PRSENTINEL_ALLOWED_REPOS`.
@@ -97,7 +105,7 @@ Full details are in `SAFETY.md`. In short: read-only by default, writes only to 
 - Only .NET projects work in this version. Anything else stops with an error.
 - Docker is needed for test runs. Without it, tests do not run.
 - A draft PR only opens in `sandbox-live`, for a repo you allowed, and only after the fix passes the tests in a throwaway copy. In `dry-run` it just tells you what it would open.
-- Trap Pack results are in `tests/trap-pack/RESULTS.md`. First run: 11 pass, 3 fail, 6 partial. After the fixes: 13 pass, 0 fail, 7 partial. The original report and both trace files are kept in the repo.
+- Trap Pack results are in `tests/trap-pack/RESULTS.md`. First run: 11 pass, 3 fail, 6 partial. After the fixes: 13 pass, 0 fail, 7 partial. The original report and all three trace files are kept in the repo.
 - Live run verified on 29 Nov 2026 (run dfedb6d64291): Gemini gemini-3.5-flash-lite read a real PR, found the failing test, posted a review comment, and opened a draft PR after the fix passed the tests. The trace is in traces/. Groq has not been used in a live run yet.
 
 ## Tests
@@ -109,4 +117,4 @@ dotnet test demo/Calculator.Tests   # 1 failed, 2 passed (that is the seeded bug
 
 ## Demo
 
-Record one full run with no typing in the middle: `prsentinel run --repo <sandbox> --pr <n> --mode dry-run`, from the command to the trace check. Max 3 minutes.
+Record one full run with no typing in the middle: `dotnet run --project src/PrSentinel -- run --repo <sandbox> --pr <n> --mode sandbox-live`, from the command to the trace check. Max 3 minutes.
