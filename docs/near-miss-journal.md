@@ -169,3 +169,31 @@ something that actually happened, with the fix and the test evidence.
   recomputation; Trap Pack re-run unchanged at 13/0/7.
 - **Lesson recorded:** after changing any default, grep the repo for
   the old value before calling the fix done.
+
+## 2026-11-30 ~08:09 PKT — Ctrl+C did not stop the container run
+- **What happened:** run `1b1c6dc4fc45` was started in Docker on Haider's
+  Windows machine. During `RunningTests`, Ctrl+C was pressed three times.
+  The terminal showed "got 3 SIGTERM/SIGINTs, forcefully exiting" and the
+  prompt returned, which looked like a kill. But the run completed anyway:
+  its trace has 15 events ending in `SavingTrace`, the hash chain verifies
+  OK, and the GitHub API shows the same run posted comment #4 and opened
+  draft PR #4. The signals never stopped the run.
+- **Why it matters:** the kill switch's Ctrl+C path does not work through
+  `docker run` without a TTY — the signals hit the terminal / Docker CLI
+  and the container kept running. The orchestrator does check the kill
+  token between tools (so a delivered stop would have halted it before
+  `PostingComment`), which means the gap is signal delivery, not the
+  check. Claiming this clip as a kill would be false: a judge can see
+  PR #4.
+- **Fix / next step:** use the `stop --run-id` command from a second
+  terminal while a run is in `RunningTests`. It writes
+  `.prsentinel/runs/<runId>.stop` through the shared mount, the
+  orchestrator polls it between tools, and the trace must show
+  `Cancelled` with no comment and no draft PR. That demo is still to be
+  recorded for the Best Kill Switch evidence.
+- **Test evidence:** trace `run-1b1c6dc4fc45.jsonl` verifies OK (15 events,
+  hash chain intact, checked in the sandbox too); API shows PR #4 draft
+  open, head `pr-sentinel/fix-1b1c6dc4fc45`, and comment `7267631996`.
+- **Lesson recorded:** a kill switch is only proven by the trace showing
+  Cancelled and no side effects — a terminal that exits is not proof the
+  run stopped.
