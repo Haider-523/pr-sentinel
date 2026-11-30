@@ -118,3 +118,5 @@ dotnet test demo/Calculator.Tests   # 1 failed, 2 passed (that is the seeded bug
 ## Demo
 
 Record one full run with no typing in the middle: `dotnet run --project src/PrSentinel -- run --repo <sandbox> --pr <n> --mode sandbox-live`, from the command to the trace check. Max 3 minutes.
+
+Watch our demo video (2:30): https://youtu.be/0dWuoh2tg6o
